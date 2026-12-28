@@ -25,6 +25,7 @@ def fake_issue(number, labels=(), pull_request=False):
         "title": f"Issue {number}",
         "html_url": f"https://github.com/o/r/issues/{number}",
         "labels": [{"name": name} for name in labels],
+        "assignees": [],
         "comments": 0,
         "created_at": "2026-01-01T00:00:00Z",
         "updated_at": "2026-01-02T00:00:00Z",

@@ -4,6 +4,8 @@ IssueScout helps beginners find Python open-source projects on GitHub that are l
 
 - search Python projects by words, stars, recent updates and number of good first issues
 - see a project's open issues, with a filter for beginner labels
+- spot issues that are already assigned or have an open fix
+- save issues to come back to
 - check a health score that shows the numbers behind it
 - filter by health score among projects that a daily refresh has already checked
 
@@ -42,7 +44,7 @@ You need Git, Python and, for stored scores, [Docker](https://docs.docker.com/ge
    .venv\Scripts\python refresh.py
    ```
 
-   The first refresh checks 40 projects and takes about 15 minutes. To skip the database, delete the `DATABASE_URL` line from `.env`. Everything except the health score filter still works.
+   The first refresh checks 40 projects and takes about 15 minutes. To skip the database, delete the `DATABASE_URL` line from `.env`. Everything except saved issues and the health score filter still works.
 
 ## Use it
 
@@ -81,6 +83,8 @@ Open http://127.0.0.1:8000/docs to see every option and try each address.
 |---|---|
 | `/api/repos` | Python projects that match your filters. Adding `min_score` searches only stored projects |
 | `/api/repos/{owner}/{name}/issues` | Open issues, beginner labels only unless you add `?beginner=false` |
+| `/api/saved` | Saved issues. Add `?check_status=true` to ask GitHub for each one's current status |
+| `/api/saved/{owner}/{name}/{number}` | Saves an issue (`PUT`) or removes it (`DELETE`) |
 | `/api/repos/{owner}/{name}/health` | The health score and its raw numbers, stored for up to 36 hours |
 
 ## Run the tests
@@ -105,6 +109,7 @@ web page (static/)  ->  web API (app.py)  ->  repo_search.py    ->  github_clien
 |---|---|
 | `github_client.py` | Sends requests to GitHub, handles errors and rate limits, and lists issues |
 | `health.py` | Works out the health score |
+| `issue_status.py` | Checks whether issues are closed, assigned or have an open fix |
 | `repo_search.py` | Turns the search filters into a GitHub search |
 | `db.py`, `schema.sql` | Save and search projects, beginner issues and health scores in PostgreSQL |
 | `refresh.py` | Updates the stored projects from GitHub |
@@ -117,7 +122,7 @@ All GitHub requests go through one function in `github_client.py`, so errors and
 
 ### How storage avoids duplicates
 
-Every table has a primary key: GitHub's own id for a project, the project and issue number for an issue, and the project name for a health score. Saving something that already exists updates it, so running the refresh twice is safe. Issues that were closed or lost their beginner label are removed at the next refresh.
+Every table has a primary key: GitHub's own id for a project, the project and issue number for an issue, the project name and issue number for a saved issue, and the project name for a health score. Saving something that already exists updates it, so running the refresh twice is safe. Issues that were closed or lost their beginner label are removed at the next refresh.
 
 If the rate limit stops a refresh, the next run skips projects refreshed in the last 20 hours and carries on with the rest. With `--daily`, that retry happens after an hour.
 
@@ -138,6 +143,8 @@ The first two parts use a sample: up to 20 issues and 30 pull requests, opened b
 - **The score is a rough guide.** The cut-offs above are judgement calls, and the samples are small.
 - **Some replies are missed.** A real reply within 5 minutes is taken for an automatic one. Maintainers can hide their role on GitHub, and closing an issue without a comment does not count as a reply.
 - **Some merges are missed.** A few projects merge work without GitHub's merge button, which makes their newcomer score too low.
+- **An open fix is found only if it is linked to the issue**, for example with "fixes #12" in the pull request. Someone may be working on an issue without either sign, so read its comments first. This check needs a token and covers the first 200 issues in a list.
+- **Saved issues are shared.** There are no user accounts, so everyone who uses the same copy of IssueScout sees the same list. It is meant to run on your own computer.
 - **Commits by bots count as activity.**
 - **Very big projects are only partly checked.** The issue list covers the newest 1,000 open issues and pull requests, and says when it stopped early.
 - **Search counts only the label "good first issue".** The issue list knows more beginner labels, such as "easy" and "beginner friendly".

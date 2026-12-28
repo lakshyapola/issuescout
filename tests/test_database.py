@@ -9,6 +9,7 @@ import os
 import uuid
 from datetime import datetime, timezone
 
+import httpx
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -209,6 +210,41 @@ def test_api_uses_stored_projects_and_scores(conn, monkeypatch):
     for _ in range(2):  # worked out once, then stored
         assert api.get("/api/repos/new/project/health").json()["score"] == 33
     assert calls == ["new/project"]
+
+
+def test_saving_issues(conn, monkeypatch):
+    def github(request):
+        if request.url.path == "/repos/old/name/issues/5":
+            return httpx.Response(200, json={
+                "repository_url": "https://api.github.com/repos/Owner/repo", "number": 5,
+                "title": "Fix docs", "html_url": "https://github.com/Owner/repo/issues/5",
+            })
+        if request.url.path == "/repos/o/r/issues/6":
+            return httpx.Response(200, json={"pull_request": {}})
+        return httpx.Response(404)
+
+    real_make_client = app_module.make_client
+    monkeypatch.setattr(
+        app_module, "make_client", lambda: real_make_client(httpx.MockTransport(github))
+    )
+    api = TestClient(app_module.app)
+    for _ in range(2):  # saving twice must not make a copy
+        assert api.put("/api/saved/old/name/5").status_code == 200
+    assert api.put("/api/saved/o/r/6").status_code == 400  # a pull request
+    assert api.put("/api/saved/o/r/7").status_code == 404
+
+    [issue] = api.get("/api/saved").json()["issues"]
+    assert (issue["repo"], issue["number"], issue["title"]) == ("Owner/repo", 5, "Fix docs")
+    assert issue["status"] is None
+
+    found = {"title": "New title", "open": False, "assigned": True, "fix_url": None}
+    monkeypatch.setattr(app_module, "fetch_issue_status",
+                        lambda client, issues: {("Owner/repo", 5): found})
+    assert api.get("/api/saved?check_status=true").json()["issues"][0]["status"] == found
+
+    for _ in range(2):  # removing twice is harmless
+        assert api.delete("/api/saved/owner/REPO/5").status_code == 204
+    assert api.get("/api/saved").json() == {"issues": []}
 
 
 def test_database_problems_are_clear_and_leak_nothing(monkeypatch):

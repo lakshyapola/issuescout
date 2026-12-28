@@ -27,7 +27,7 @@ def run(monkeypatch, capsys):
 def issue_list(request):
     item = {
         "number": 7, "title": "Fix docs 👋", "html_url": "https://github.com/o/r/issues/7",
-        "labels": [{"name": "easy"}], "comments": 0,
+        "labels": [{"name": "easy"}], "assignees": [], "comments": 0,
         "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
     }
     link = '<https://api.github.com/repos/o/r/issues?page=2>; rel="next"'

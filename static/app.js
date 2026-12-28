@@ -12,10 +12,10 @@ const template = document.querySelector("#repo-template");
 let currentPage = 1;
 let currentSearch = null; // lets a new search cancel the old one
 
-async function getJson(url, signal) {
+async function getJson(url, { signal, method } = {}) {
   let response;
   try {
-    response = await fetch(url, { signal });
+    response = await fetch(url, { signal, method });
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new Error("Could not reach IssueScout. Is it still running?");
@@ -74,7 +74,7 @@ async function search(page) {
   pages.hidden = true;
 
   try {
-    const data = await getJson(`/api/repos?${params}`, thisSearch.signal);
+    const data = await getJson(`/api/repos?${params}`, { signal: thisSearch.signal });
     currentPage = page;
     showResults(data, params.has("min_score"));
   } catch (error) {
@@ -115,7 +115,7 @@ function repoCard(repo) {
   const loadIssues = loader(issues, "Loading issues…", async () => {
     const onlyBeginner = beginnerOnly.checked;
     const data = await getJson(`/api/repos/${repo.name}/issues?beginner=${onlyBeginner}`);
-    return issueNodes(data, onlyBeginner);
+    return issueNodes(data, repo.name, onlyBeginner);
   });
   beginnerOnly.addEventListener("change", loadIssues);
 
@@ -128,8 +128,9 @@ function repoCard(repo) {
 }
 
 // Fill a section the first time it is opened. After an error, opening it
-// again retries. Returns a function that reloads it.
-function loader(details, waitingText, getNodes) {
+// again retries. With alwaysReload, every opening loads it again.
+// Returns a function that reloads it.
+function loader(details, waitingText, getNodes, alwaysReload = false) {
   const content = details.querySelector(".content");
   let started = false;
   let latest = 0;
@@ -149,14 +150,14 @@ function loader(details, waitingText, getNodes) {
   }
 
   details.addEventListener("toggle", () => {
-    if (details.open && !started) load();
+    if (details.open && (alwaysReload || !started)) load();
   });
   return load;
 }
 
 // ---- Issues ----
 
-function issueNodes(data, onlyBeginner) {
+function issueNodes(data, repoName, onlyBeginner) {
   const nodes = [];
   if (data.issues.length === 0) {
     const kind = onlyBeginner ? "open issues with a beginner label" : "open issues";
@@ -174,15 +175,104 @@ function issueNodes(data, onlyBeginner) {
             `${count(issue.comments, "comment")}${labels}`,
           "note",
         ),
+        issueTags({ ...issue, repo: repoName }),
       );
       list.append(item);
     }
     nodes.push(list);
   }
+  if (data.issues.some((issue) => !issue.fix_checked)) {
+    nodes.push(
+      element("p", "Some issues could not be checked for an open fix. Look at the issue first.", "note"),
+    );
+  }
   if (!data.complete) {
     nodes.push(element("p", "This is a very big project, so older issues were not checked.", "note"));
   }
   return nodes;
+}
+
+// The row under an issue: warnings that it may be taken, and a save button.
+function issueTags(issue) {
+  const row = element("div", undefined, "tags");
+  if (issue.open === false) row.append(element("span", "Closed", "tag"));
+  if (issue.assigned) row.append(element("span", "Already assigned", "tag"));
+  if (issue.fix_url) {
+    const tag = link("Has an open fix", issue.fix_url);
+    tag.className = "tag";
+    row.append(tag);
+  }
+  row.append(saveButton(issue));
+  return row;
+}
+
+// ---- Saved issues ----
+
+const savedSection = document.querySelector("#saved");
+const savedUrls = new Set();
+
+function saveButton(issue) {
+  const button = element("button");
+  button.type = "button";
+  button.dataset.url = issue.url;
+  button.dataset.title = issue.title;
+  showSaved(button);
+  button.addEventListener("click", async () => {
+    const saving = !savedUrls.has(issue.url);
+    button.disabled = true;
+    try {
+      await getJson(`/api/saved/${issue.repo}/${issue.number}`, { method: saving ? "PUT" : "DELETE" });
+      if (saving) savedUrls.add(issue.url);
+      else savedUrls.delete(issue.url);
+      savedChanged();
+    } catch (error) {
+      button.parentElement.querySelector(".error")?.remove();
+      button.after(element("span", error.message, "error"));
+    }
+    button.disabled = false;
+  });
+  return button;
+}
+
+function showSaved(button) {
+  const saved = savedUrls.has(button.dataset.url);
+  button.textContent = saved ? "Remove from saved" : "Save";
+  button.setAttribute("aria-label", `${button.textContent}: ${button.dataset.title}`);
+}
+
+// Update every save button, the count, and the saved list if it is open.
+function savedChanged() {
+  document.querySelectorAll("button[data-url]").forEach(showSaved);
+  document.querySelector("#saved-count").textContent = `(${savedUrls.size})`;
+  if (savedSection.open) loadSaved();
+}
+
+const loadSaved = loader(savedSection, "Checking your saved issues…", async () => {
+  const { issues } = await getJson("/api/saved?check_status=true");
+  if (issues.length === 0) return [element("p", "Nothing saved yet. Open a project's issues and choose Save.")];
+  const list = element("ul", undefined, "issue-list");
+  for (const issue of issues) {
+    const item = element("li");
+    let note = `${issue.repo} #${issue.number}`;
+    if (!issue.status) note += " · status could not be checked";
+    item.append(
+      link(issue.status?.title ?? issue.title, issue.url),
+      element("p", note, "note"),
+      issueTags({ ...issue, ...issue.status }),
+    );
+    list.append(item);
+  }
+  return [list];
+}, true);
+
+async function loadSavedUrls() {
+  try {
+    const { issues } = await getJson("/api/saved");
+    issues.forEach((issue) => savedUrls.add(issue.url));
+    savedChanged();
+  } catch {
+    // Without a database nothing can be saved. The Save button explains why.
+  }
 }
 
 // ---- Health ----
@@ -246,4 +336,5 @@ function changePage(page) {
 previousButton.addEventListener("click", () => changePage(currentPage - 1));
 nextButton.addEventListener("click", () => changePage(currentPage + 1));
 
+loadSavedUrls();
 search(1);

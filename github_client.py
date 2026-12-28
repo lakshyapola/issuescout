@@ -71,9 +71,17 @@ def make_client(transport=None):
 
 
 def github_get(client, url, params=None):
-    """Make one GET request and turn failures into clear errors."""
+    return send(client, "GET", url, params=params)
+
+
+def github_post(client, url, data):
+    return send(client, "POST", url, json=data)
+
+
+def send(client, method, url, **options):
+    """Make one request and turn failures into clear errors."""
     try:
-        response = client.get(url, params=params)
+        response = client.request(method, url, **options)
     except httpx.RequestError as error:
         raise GitHubError("Could not reach GitHub. Check your connection.") from error
 
@@ -154,6 +162,7 @@ def fetch_open_issues(client, repo, beginner_only=False):
                     "title": item["title"],
                     "url": item["html_url"],
                     "labels": labels,
+                    "assigned": bool(item["assignees"]),
                     "comments": item["comments"],
                     "created_at": item["created_at"],
                     "updated_at": item["updated_at"],
@@ -166,6 +175,21 @@ def fetch_open_issues(client, repo, beginner_only=False):
             return {"issues": issues, "complete": True}
 
     return {"issues": issues, "complete": False}
+
+
+def fetch_issue(client, repo, number):
+    """Get one issue's basic facts. Pull requests are refused."""
+    check_repo_name(repo)
+    item = github_get(client, f"/repos/{repo}/issues/{number}").json()
+    if "pull_request" in item:
+        raise GitHubError("That is a pull request, not an issue.", 400)
+    return {
+        # Read these from the answer: the repo may have been renamed.
+        "repo": "/".join(item["repository_url"].split("/")[-2:]),
+        "number": item["number"],
+        "title": item["title"],
+        "url": item["html_url"],
+    }
 
 
 def main():

@@ -31,6 +31,7 @@ def connect():
     # autocommit: nothing stays locked while we wait for GitHub. Saves that
     # belong together use conn.transaction().
     with psycopg.connect(url, autocommit=True, connect_timeout=5, row_factory=dict_row) as conn:
+        create_tables(conn)
         yield conn
 
 
@@ -93,6 +94,31 @@ def load_health(conn, repo_name):
         [repo_name.lower(), HEALTH_HOURS],
     ).fetchone()
     return row["details"] if row else None
+
+
+def save_issue(conn, issue):
+    """Save an issue. Saving it again only updates its title and address."""
+    conn.execute(
+        """
+        INSERT INTO saved_issues (repo_name, number, repo, title, url)
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (repo_name, number) DO UPDATE SET
+            repo = excluded.repo, title = excluded.title, url = excluded.url
+        """,
+        [issue["repo"].lower(), issue["number"], issue["repo"], issue["title"], issue["url"]],
+    )
+
+
+def remove_saved_issue(conn, repo, number):
+    conn.execute(
+        "DELETE FROM saved_issues WHERE repo_name = %s AND number = %s", [repo.lower(), number]
+    )
+
+
+def list_saved_issues(conn):
+    return conn.execute(
+        "SELECT repo, number, title, url, saved_at FROM saved_issues ORDER BY saved_at DESC"
+    ).fetchall()
 
 
 def recently_refreshed(conn, hours):

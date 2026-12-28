@@ -48,7 +48,6 @@ def find_projects(client, limit):
 
 def refresh(conn, client, limit=DEFAULT_LIMIT):
     """Refresh projects one by one. Returns True if none were missed."""
-    db.create_tables(conn)
     missed = 0
     try:
         projects = find_projects(client, limit)

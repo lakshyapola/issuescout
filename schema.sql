@@ -31,3 +31,14 @@ CREATE TABLE IF NOT EXISTS health_scores (
     details jsonb NOT NULL,
     checked_at timestamptz NOT NULL
 );
+
+-- Issues saved from the web page. Their status is always checked live.
+CREATE TABLE IF NOT EXISTS saved_issues (
+    repo_name text NOT NULL,  -- lowercase owner/name
+    number integer NOT NULL,
+    repo text NOT NULL,  -- owner/name as GitHub writes it
+    title text NOT NULL,
+    url text NOT NULL,
+    saved_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (repo_name, number)
+);

@@ -118,7 +118,7 @@ def test_issue_filters(api):
     def item(number, title, label):
         return {
             "number": number, "title": title, "html_url": "https://github.com/o/r/issues/1",
-            "labels": [{"name": label}], "comments": 0,
+            "labels": [{"name": label}], "assignees": [], "comments": 0,
             "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
         }
 

@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request, Response
+from fastapi import Path as PathValue
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -19,13 +20,18 @@ from github_client import (
     InvalidRepoNameError,
     RateLimitError,
     RepoNotFoundError,
+    fetch_issue,
     fetch_open_issues,
     make_client,
 )
 from health import get_health
+from issue_status import fetch_issue_status
 from repo_search import MAX_RESULTS, RESULTS_PER_PAGE, search_repos
 
 app = FastAPI(title="IssueScout")
+
+MAX_STATUS_CHECKS = 200  # keeps huge lists quick
+IssueNumber = Annotated[int, PathValue(ge=1, le=2**31 - 1)]
 
 
 def github():
@@ -43,6 +49,8 @@ def show_error(request: Request, error: Exception):
         status = 400
     elif isinstance(error, RepoNotFoundError):
         status = 404
+    elif error.status == 400:
+        status = 400
     elif isinstance(error, RateLimitError):
         status = 503  # we are out of requests; the visitor did nothing wrong
     else:
@@ -100,7 +108,6 @@ def find_repos(
     if min_score is None:
         return search_repos(client, **filters)
     with db.connect() as conn:
-        db.create_tables(conn)
         return db.search_stored_repos(conn, min_score, **filters)
 
 
@@ -112,10 +119,21 @@ def list_issues(
     beginner: Annotated[bool, Query(description="Beginner labels only")] = True,
     q: Annotated[str, Query(max_length=100, description="Text in the title")] = "",
 ):
-    """List a repo's open issues, without pull requests."""
-    result = fetch_open_issues(client, f"{owner}/{name}", beginner_only=beginner)
+    """List a repo's open issues, without pull requests.
+
+    fix_checked is false when we could not look for an open fix.
+    """
+    repo = f"{owner}/{name}"
+    result = fetch_open_issues(client, repo, beginner_only=beginner)
     wanted = q.strip().lower()
     issues = [issue for issue in result["issues"] if wanted in issue["title"].lower()]
+    status = fetch_issue_status(
+        client, [(repo, issue["number"]) for issue in issues[:MAX_STATUS_CHECKS]]
+    )
+    for issue in issues:
+        found = status.get((repo, issue["number"]))
+        issue["fix_checked"] = found is not None
+        issue["fix_url"] = found["fix_url"] if found else None
     return {"issues": issues, "complete": result["complete"]}
 
 
@@ -129,7 +147,6 @@ def repo_health(client: GitHub, owner: str, name: str):
     if not db.is_set_up():
         return get_health(client, repo)
     with db.connect() as conn:
-        db.create_tables(conn)
         stored = db.load_health(conn, repo)
     if stored:
         return stored
@@ -137,6 +154,38 @@ def repo_health(client: GitHub, owner: str, name: str):
     with db.connect() as conn:
         db.save_health(conn, health)
     return health
+
+
+@app.get("/api/saved")
+def list_saved(
+    client: GitHub,
+    check_status: Annotated[bool, Query(description="Ask GitHub for each status")] = False,
+):
+    """List saved issues, newest first. status is null if it was not checked."""
+    with db.connect() as conn:
+        issues = db.list_saved_issues(conn)
+    status = {}
+    if check_status:
+        status = fetch_issue_status(client, [(i["repo"], i["number"]) for i in issues])
+    for issue in issues:
+        issue["status"] = status.get((issue["repo"], issue["number"]))
+    return {"issues": issues}
+
+
+@app.put("/api/saved/{owner}/{name}/{number}")
+def save(client: GitHub, owner: str, name: str, number: IssueNumber):
+    """Save an issue. Its details come from GitHub, not from the visitor."""
+    issue = fetch_issue(client, f"{owner}/{name}", number)
+    with db.connect() as conn:
+        db.save_issue(conn, issue)
+    return issue
+
+
+@app.delete("/api/saved/{owner}/{name}/{number}", status_code=204)
+def remove_saved(owner: str, name: str, number: IssueNumber):
+    with db.connect() as conn:
+        db.remove_saved_issue(conn, f"{owner}/{name}", number)
+    return Response(status_code=204)
 
 
 # This catches every other address, so it must come after the API ones.

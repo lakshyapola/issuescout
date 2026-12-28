@@ -140,3 +140,21 @@ def test_token_is_sent_but_never_shown_in_errors(monkeypatch):
     with pytest.raises(GitHubError) as caught:
         fetch_open_issues(fake_client(handler), "o/r")
     assert "fake-token" not in str(caught.value)
+
+
+def test_token_is_read_from_the_env_file(monkeypatch, tmp_path):
+    from dotenv import load_dotenv
+
+    (tmp_path / ".env").write_text("GITHUB_TOKEN=fake-token\n")
+    monkeypatch.setenv("GITHUB_TOKEN", "placeholder")  # makes pytest restore it afterwards
+    monkeypatch.delenv("GITHUB_TOKEN")
+    monkeypatch.setattr(github_client, "load_dotenv", load_dotenv)
+    monkeypatch.setattr(github_client, "__file__", str(tmp_path / "github_client.py"))
+    with make_client() as client:
+        assert client.headers["authorization"] == "Bearer fake-token"
+
+
+def test_rate_limit_without_a_time_still_gives_advice():
+    answer = httpx.Response(403, json={"message": "You have exceeded a secondary rate limit"})
+    with pytest.raises(RateLimitError, match="at least a minute"):
+        fetch_open_issues(fake_client(lambda request: answer), "o/r")

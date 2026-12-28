@@ -74,7 +74,7 @@ class FakeGitHub:
             return httpx.Response(200, json=self.comments[int(path.split("/")[5])], headers=more)
         if path == "/repos/o/r/issues":
             login = params["creator"]
-            default = [p for p in self.pulls if p["user"]["login"] == login]
+            default = [p for p in self.pulls if p["user"] and p["user"]["login"] == login]
             return httpx.Response(200, json=self.history.get(login, default), headers=more)
         if path == "/repos/o/r/commits":
             return self.commits(params)

@@ -1,0 +1,6 @@
+# Ignore everything except what the image needs, so .env can never get in.
+*
+!*.py
+!requirements.txt
+!schema.sql
+!static

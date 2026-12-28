@@ -17,6 +17,7 @@ import db
 from github_client import GitHubError, RateLimitError, fetch_open_issues, make_client
 from health import get_health
 from repo_search import search_repos
+from settings import get_setting
 
 DEFAULT_LIMIT = 40  # about 55 GitHub requests each, well under 5,000 an hour
 SKIP_HOURS = 20
@@ -75,6 +76,10 @@ def refresh(conn, client, limit=DEFAULT_LIMIT):
 
 
 def refresh_once(limit):
+    if not get_setting("GITHUB_TOKEN"):
+        # 60 requests an hour is about one project, and would leave none for the page.
+        print("The refresh needs GITHUB_TOKEN in .env. Nothing was changed.", flush=True)
+        return False
     try:
         with db.connect() as conn, make_client() as client:
             return refresh(conn, client, limit)

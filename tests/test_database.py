@@ -182,6 +182,11 @@ def test_refresh_twice_makes_no_duplicates(conn, fake_refresh):
     assert [count(conn, t) for t in ("repos", "issues", "health_scores")] == [3, 3, 3]
 
 
+def test_refresh_without_a_token_does_nothing(capsys):
+    assert refresh_module.refresh_once(limit=10) is False
+    assert "GITHUB_TOKEN" in capsys.readouterr().out
+
+
 def test_refresh_continues_after_one_bad_project(conn, fake_refresh):
     finished, checked = fake_refresh({"Owner/repo1": GitHubError("HTTP 500")})
     assert (finished, len(checked), count(conn, "repos")) == (False, 3, 2)

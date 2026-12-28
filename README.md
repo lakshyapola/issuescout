@@ -11,13 +11,37 @@ IssueScout helps beginners find Python open-source projects on GitHub that are l
 
 It has a web page for phone and laptop, a web API and two small command-line programs.
 
-## Setup
+## Quick start
 
-You need Git, Python and, for stored scores, [Docker](https://docs.docker.com/get-started/get-docker/). IssueScout was built and tested with Python 3.14 on Windows.
+You need Git and [Docker](https://docs.docker.com/get-started/get-docker/).
 
 1. Clone this repository and open a terminal in its folder.
 
-2. Create a virtual environment and install the packages.
+2. Recommended: copy `.env.example` to a new file named `.env`. Create a [GitHub token](https://github.com/settings/personal-access-tokens) that can only read public repositories, and paste it after `GITHUB_TOKEN=`.
+
+   Git and the Docker image both ignore `.env`. Never commit it or share your token.
+
+3. Start everything:
+
+   ```
+   docker compose up
+   ```
+
+4. Open http://127.0.0.1:8010.
+
+This starts the web page, the database and the daily refresh. The first refresh checks 40 projects and takes about 15 minutes, and the health score filter fills up as it goes.
+
+Without a token, search still works, but GitHub allows only 60 requests an hour instead of 5,000. That is about one health score. The daily refresh and the open fix check are turned off.
+
+Press Ctrl+C to stop. To run it in the background, use `docker compose up -d`, and stop it with `docker compose down`. Your saved issues are kept either way. After changing `.env`, run `docker compose up` again. After changing the code, add `--build`.
+
+If port 8010 is taken, add a line such as `ISSUESCOUT_PORT=8020` to `.env`.
+
+## Run it without Docker
+
+This is handy when you are changing the code. IssueScout was built and tested with Python 3.14 on Windows.
+
+1. Create a virtual environment and install the packages.
 
    Windows (PowerShell):
 
@@ -33,32 +57,25 @@ You need Git, Python and, for stored scores, [Docker](https://docs.docker.com/ge
    .venv/bin/python -m pip install -r requirements.txt
    ```
 
-3. Copy `.env.example` to a new file named `.env`. Create a [GitHub token](https://github.com/settings/personal-access-tokens) that can only read public repositories, and paste it after `GITHUB_TOKEN=`.
+   In the commands below, macOS and Linux users should write `.venv/bin/python` instead of `.venv\Scripts\python`.
 
-   Git ignores `.env`. Never commit it or share your token. IssueScout runs without a token, but GitHub then allows only 60 requests an hour instead of 5,000, which is about one health score.
-
-4. Start the database, then fill it from GitHub:
+2. Create `.env` as described above, then start only the database:
 
    ```
    docker compose up -d --wait db
-   .venv\Scripts\python refresh.py
    ```
 
-   The first refresh checks 40 projects and takes about 15 minutes. To skip the database, delete the `DATABASE_URL` line from `.env`. Everything except saved issues and the health score filter still works.
+   To go without a database, delete the `DATABASE_URL` line from `.env`. Everything except saved issues and the health score filter still works.
 
-## Use it
+3. Start the web page, then open http://127.0.0.1:8000:
 
-On macOS or Linux, write `.venv/bin/python` instead of `.venv\Scripts\python`.
+   ```
+   .venv\Scripts\python -m uvicorn app:app --reload
+   ```
 
-Start the web page, then open http://127.0.0.1:8000:
+   If another program is using port 8000, add `--port 8020` and open that port instead.
 
-```
-.venv\Scripts\python -m uvicorn app:app
-```
-
-If another program is using port 8000, add `--port 8010` and open http://127.0.0.1:8010 instead.
-
-Or use the command line:
+You can also use the command line:
 
 ```
 .venv\Scripts\python github_client.py pytest-dev/pytest --beginner
@@ -67,7 +84,7 @@ Or use the command line:
 
 ### Daily refresh
 
-`refresh.py` updates the stored projects once. To repeat it every day, leave this running:
+Docker Compose runs this for you. Without Docker, `refresh.py` updates the stored projects once, and `refresh.py --daily` repeats it every day for as long as you leave it running:
 
 ```
 .venv\Scripts\python refresh.py --daily
@@ -77,7 +94,7 @@ It picks active Python projects with 100 to 20,000 stars and at least 5 good fir
 
 ### Web API
 
-Open http://127.0.0.1:8000/docs to see every option and try each address.
+Add `/docs` to the page's address, as in http://127.0.0.1:8010/docs, to see every option and try each address.
 
 | Address | Returns |
 |---|---|
@@ -93,7 +110,7 @@ Open http://127.0.0.1:8000/docs to see every option and try each address.
 .venv\Scripts\python -m pytest
 ```
 
-The tests use made-up GitHub responses, so they need no token or internet connection. The database tests need the database from step 4 and are skipped if it is not running. They use their own temporary area, so your stored projects are safe.
+The tests use made-up GitHub responses, so they need no token or internet connection. The database tests need the database (`docker compose up -d --wait db`) and are skipped if it is not running. They use their own temporary area, so your stored projects are safe.
 
 ## Design
 
@@ -113,6 +130,7 @@ web page (static/)  ->  web API (app.py)  ->  repo_search.py    ->  github_clien
 | `repo_search.py` | Turns the search filters into a GitHub search |
 | `db.py`, `schema.sql` | Save and search projects, beginner issues and health scores in PostgreSQL |
 | `refresh.py` | Updates the stored projects from GitHub |
+| `Dockerfile`, `compose.yaml` | Run the page, the refresh and the database together |
 | `settings.py` | Reads `.env` |
 | `app.py` | The web API, built with FastAPI. It also serves the web page |
 | `static/` | The page, in plain HTML, CSS and JavaScript |

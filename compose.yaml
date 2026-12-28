@@ -1,6 +1,39 @@
+# Start everything with: docker compose up
+
+# Shared by the web page and the daily refresh.
+x-app: &app
+  build: .
+  image: issuescout
+  init: true # lets the programs stop promptly
+  restart: unless-stopped
+  env_file:
+    - path: .env # holds GITHUB_TOKEN
+      required: false
+  environment:
+    # Inside Docker the database is called "db". This replaces the value in .env.
+    DATABASE_URL: postgresql://issuescout:issuescout@db:5432/issuescout
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:${ISSUESCOUT_PORT:-8010}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  refresh:
+    <<: *app
+    command: ["python", "refresh.py", "--daily"]
+
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: issuescout
       POSTGRES_PASSWORD: issuescout # only this computer can connect, see ports

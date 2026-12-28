@@ -1,5 +1,7 @@
 # IssueScout
 
+[![Tests](https://github.com/lakshyapola/issuescout/actions/workflows/tests.yml/badge.svg)](https://github.com/lakshyapola/issuescout/actions/workflows/tests.yml)
+
 IssueScout helps beginners find Python open-source projects on GitHub that are likely to welcome them. You can:
 
 - search Python projects by words, stars, recent updates and number of good first issues
@@ -15,7 +17,12 @@ It has a web page for phone and laptop, a web API and two small command-line pro
 
 You need Git and [Docker](https://docs.docker.com/get-started/get-docker/).
 
-1. Clone this repository and open a terminal in its folder.
+1. Get the code:
+
+   ```
+   git clone https://github.com/lakshyapola/issuescout.git
+   cd issuescout
+   ```
 
 2. Recommended: copy `.env.example` to a new file named `.env`. Create a [GitHub token](https://github.com/settings/personal-access-tokens) that can only read public repositories, and paste it after `GITHUB_TOKEN=`.
 
@@ -111,6 +118,8 @@ Add `/docs` to the page's address, as in http://127.0.0.1:8010/docs, to see ever
 ```
 
 The tests use made-up GitHub responses, so they need no token or internet connection. The database tests need the database (`docker compose up -d --wait db`) and are skipped if it is not running. They use their own temporary area, so your stored projects are safe.
+
+GitHub Actions runs all the tests, including the database ones, on every push and pull request.
 
 ## Design
 

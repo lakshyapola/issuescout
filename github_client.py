@@ -49,6 +49,10 @@ class RateLimitError(GitHubError):
     pass
 
 
+class InvalidRepoNameError(ValueError):
+    pass
+
+
 def make_client(transport=None):
     """Create the HTTP client. Tests pass a fake transport to avoid the network."""
     load_dotenv(Path(__file__).with_name(".env"))
@@ -118,7 +122,7 @@ def check_repo_name(repo):
     """Accept only 'owner/name', so odd input can't reach other API addresses."""
     valid = re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+", repo)
     if not valid or repo.split("/")[1] in (".", ".."):
-        raise ValueError("Write the repository as owner/name, like pallets/flask.")
+        raise InvalidRepoNameError("Write the repository as owner/name, like pallets/flask.")
 
 
 def is_beginner_label(name):

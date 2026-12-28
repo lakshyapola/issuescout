@@ -36,6 +36,10 @@ BEGINNER_PHRASES = (
 class GitHubError(Exception):
     """GitHub could not give us the data. The message is safe to show users."""
 
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status  # GitHub's HTTP status code, if it answered
+
 
 class RepoNotFoundError(GitHubError):
     pass
@@ -79,7 +83,9 @@ def github_get(client, url, params=None):
         raise GitHubError("GitHub rejected the token. Check GITHUB_TOKEN in .env.")
     if response.status_code == 404:
         raise RepoNotFoundError("Repository not found, or it is private.")
-    raise GitHubError(f"GitHub returned an error (HTTP {response.status_code}).")
+    raise GitHubError(
+        f"GitHub returned an error (HTTP {response.status_code}).", response.status_code
+    )
 
 
 def is_rate_limited(response):

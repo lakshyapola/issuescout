@@ -14,12 +14,6 @@ from github_client import (
 )
 
 
-@pytest.fixture(autouse=True)
-def no_real_token(monkeypatch):
-    monkeypatch.setattr(github_client, "load_dotenv", lambda path: None)
-    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-
-
 def fake_client(handler):
     return make_client(httpx.MockTransport(handler))
 

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IssueScout: Python projects that welcome beginners</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>IssueScout</h1>
+    <p>Find Python open-source projects that welcome beginners.</p>
+  </header>
+
+  <main>
+    <form id="search">
+      <label class="wide">Search words
+        <input type="search" name="q" maxlength="100" placeholder="web, data, games">
+      </label>
+      <label>Minimum stars
+        <input type="number" name="min_stars" min="0" value="50" inputmode="numeric">
+      </label>
+      <label>Good first issues
+        <select name="min_beginner_issues">
+          <option value="1">At least 1</option>
+          <option value="5">At least 5</option>
+          <option value="20">At least 20</option>
+          <option value="0">Any number</option>
+        </select>
+      </label>
+      <label>Code updated
+        <select name="active_days">
+          <option value="30">In the last 30 days</option>
+          <option value="90" selected>In the last 90 days</option>
+          <option value="365">In the last year</option>
+          <option value="">Any time</option>
+        </select>
+      </label>
+      <label>Sort by
+        <select name="sort">
+          <option value="best-match">Best match</option>
+          <option value="stars">Most stars</option>
+          <option value="updated">Recently updated</option>
+        </select>
+      </label>
+      <button type="submit">Search</button>
+    </form>
+
+    <p id="status" role="status"></p>
+    <ul id="results"></ul>
+    <nav id="pages" aria-label="Result pages" hidden>
+      <button type="button" id="previous">Previous</button>
+      <span id="page-number"></span>
+      <button type="button" id="next">Next</button>
+    </nav>
+  </main>
+
+  <template id="repo-template">
+    <li class="repo">
+      <h2><a class="name" target="_blank" rel="noopener"></a></h2>
+      <p class="description"></p>
+      <p class="facts"></p>
+      <details class="issues">
+        <summary>Open issues</summary>
+        <label class="check"><input type="checkbox" checked> Beginner labels only</label>
+        <div class="content" aria-live="polite"></div>
+      </details>
+      <details class="health">
+        <summary>Health score</summary>
+        <div class="content" aria-live="polite"></div>
+      </details>
+    </li>
+  </template>
+
+  <footer>
+    <p>All data comes from GitHub. A health score is a rough guide based on a sample.</p>
+  </footer>
+</body>
+</html>

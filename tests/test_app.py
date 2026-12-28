@@ -159,3 +159,12 @@ def test_bad_repo_name(api):
     response = api(no_requests).get("/api/repos/o/bad name/issues")
     assert response.status_code == 400
     assert "owner/name" in response.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "path, kind", [("/", "text/html"), ("/style.css", "text/css"), ("/app.js", "javascript")]
+)
+def test_web_page_files_are_served(api, path, kind):
+    response = api(no_requests).get(path)
+    assert response.status_code == 200
+    assert kind in response.headers["content-type"]

@@ -2,13 +2,15 @@
 
     python -m uvicorn app:app --reload
 
-Then open http://127.0.0.1:8000/docs to try it.
+Then open http://127.0.0.1:8000 for the page, or /docs to try the API.
 """
 
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from github_client import (
     GitHubError,
@@ -97,3 +99,7 @@ def list_issues(
 def repo_health(client: GitHub, owner: str, name: str):
     """Work out the health score. This can use about 50 GitHub requests."""
     return get_health(client, f"{owner}/{name}")
+
+
+# This catches every other address, so it must come after the API ones.
+app.mount("/", StaticFiles(directory=Path(__file__).with_name("static"), html=True))

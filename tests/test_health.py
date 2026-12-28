@@ -148,6 +148,14 @@ def test_bots_and_maintainers_are_not_counted(github):
     assert health["newcomers"]["pulls_checked"] == 5
 
 
+def test_instant_replies_are_treated_as_automatic(github):
+    one_minute = 1 / 1440
+    for n in github.comments:
+        github.comments[n] = [comment(one_minute, author=user("helper-machine"))]
+    github.comments[1].append(comment(2))  # a person replied later
+    assert github.health()["replies"]["issues_replied"] == 1
+
+
 @pytest.mark.parametrize("role", ["CONTRIBUTOR", "NONE"])
 def test_people_with_earlier_merges_are_not_newcomers(github, role):
     earlier = pull("regular", True)

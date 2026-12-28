@@ -76,7 +76,7 @@ async function search(page) {
   try {
     const data = await getJson(`/api/repos?${params}`, thisSearch.signal);
     currentPage = page;
-    showResults(data);
+    showResults(data, params.has("min_score"));
   } catch (error) {
     if (error.name === "AbortError") return;
     statusLine.className = "error";
@@ -84,9 +84,12 @@ async function search(page) {
   }
 }
 
-function showResults(data) {
+function showResults(data, scoredOnly) {
   let message = `${count(data.total, "project")} found.`;
   if (data.total === 0) message = "No projects found. Try fewer words or looser filters.";
+  if (scoredOnly) {
+    message += " Health score filters cover only the projects in IssueScout's daily check.";
+  }
   if (!data.complete) message += " GitHub's search ran out of time, so some may be missing.";
   statusLine.textContent = message;
 
@@ -104,7 +107,8 @@ function repoCard(repo) {
   name.href = repo.url;
   card.querySelector(".description").textContent = repo.description ?? "No description.";
   card.querySelector(".facts").textContent =
-    `${count(repo.stars, "star")} · updated ${formatDate(repo.pushed_at)}`;
+    `${count(repo.stars, "star")} · updated ${formatDate(repo.pushed_at)}` +
+    (repo.score === undefined ? "" : ` · health score ${repo.score}/100`);
 
   const issues = card.querySelector(".issues");
   const beginnerOnly = issues.querySelector("input");

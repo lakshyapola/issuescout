@@ -50,6 +50,7 @@ def search_repos(client, sort="best-match", page=1, **filters):
         "complete": not data["incomplete_results"],
         "repos": [
             {
+                "id": item["id"],
                 "name": item["full_name"],
                 "url": item["html_url"],
                 "description": item["description"],

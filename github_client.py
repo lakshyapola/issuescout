@@ -4,14 +4,13 @@
 """
 
 import argparse
-import os
 import re
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
 
 import httpx
-from dotenv import load_dotenv
+
+from settings import get_setting
 
 API_URL = "https://api.github.com"
 PER_PAGE = 100  # the most GitHub allows
@@ -55,12 +54,11 @@ class InvalidRepoNameError(ValueError):
 
 def make_client(transport=None):
     """Create the HTTP client. Tests pass a fake transport to avoid the network."""
-    load_dotenv(Path(__file__).with_name(".env"))
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "IssueScout",
     }
-    token = os.getenv("GITHUB_TOKEN", "").strip()
+    token = get_setting("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
     return httpx.Client(

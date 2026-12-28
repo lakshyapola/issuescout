@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 import github_client
+import settings
 from github_client import (
     GitHubError,
     RateLimitError,
@@ -148,8 +149,8 @@ def test_token_is_read_from_the_env_file(monkeypatch, tmp_path):
     (tmp_path / ".env").write_text("GITHUB_TOKEN=fake-token\n")
     monkeypatch.setenv("GITHUB_TOKEN", "placeholder")  # makes pytest restore it afterwards
     monkeypatch.delenv("GITHUB_TOKEN")
-    monkeypatch.setattr(github_client, "load_dotenv", load_dotenv)
-    monkeypatch.setattr(github_client, "__file__", str(tmp_path / "github_client.py"))
+    monkeypatch.setattr(settings, "load_dotenv", load_dotenv)
+    monkeypatch.setattr(settings, "__file__", str(tmp_path / "settings.py"))
     with make_client() as client:
         assert client.headers["authorization"] == "Bearer fake-token"
 

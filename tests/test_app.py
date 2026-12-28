@@ -11,6 +11,7 @@ from github_client import make_client
 from repo_search import build_query, clean_text
 
 REPO = {
+    "id": 1,
     "full_name": "o/r",
     "html_url": "https://github.com/o/r",
     "description": None,
@@ -55,6 +56,7 @@ def test_search_returns_repos(api):
     data = api(search_answer()).get("/api/repos").json()
     assert data["repos"] == [
         {
+            "id": 1,
             "name": "o/r",
             "url": "https://github.com/o/r",
             "description": None,

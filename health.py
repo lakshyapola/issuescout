@@ -29,6 +29,10 @@ OLDEST_DAYS = 365
 # Newer items are skipped: they have not had a fair chance of an answer yet.
 SETTLE_DAYS = 14
 
+# Some bots use normal accounts, but they reply almost at once. Replies this
+# quick are treated as automatic and skipped.
+AUTOMATIC_REPLY = timedelta(minutes=5)
+
 FAST_REPLY_DAYS = 1  # this fast or faster scores 100
 SLOW_REPLY_DAYS = 14  # this slow or slower scores 0
 ACTIVITY_DAYS = 90
@@ -77,7 +81,8 @@ def first_reply_days(client, repo, issue):
     for comment in response.json():  # oldest first
         if comment["author_association"] in MAINTAINER_ROLES and not is_bot(comment["user"]):
             wait = parse_time(comment["created_at"]) - parse_time(issue["created_at"])
-            return max(wait.total_seconds(), 0) / 86400
+            if wait >= AUTOMATIC_REPLY:
+                return wait.total_seconds() / 86400
     return None if "next" in response.links else math.inf
 
 

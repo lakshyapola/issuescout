@@ -184,3 +184,11 @@ If GitHub's rate limit is reached, IssueScout stops and tells you when to try ag
 ## AI assistance
 
 This project was built with the help of an AI assistant, Claude Code by Anthropic. It wrote most of the code, the tests and this README, following the author's plan and instructions.
+
+## Contributing
+
+Contributions are welcome, including first ones. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+IssueScout is shared under the [MIT licence](LICENSE).

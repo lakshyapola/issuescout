@@ -151,7 +151,7 @@ All GitHub requests go through one function in `github_client.py`, so errors and
 
 Every table has a primary key: GitHub's own id for a project, the project and issue number for an issue, the project name and issue number for a saved issue, and the project name for a health score. Saving something that already exists updates it, so running the refresh twice is safe. Issues that were closed or lost their beginner label are removed at the next refresh.
 
-If the rate limit stops a refresh, the next run skips projects refreshed in the last 20 hours and carries on with the rest. With `--daily`, that retry happens after an hour.
+If the rate limit stops a refresh, the next run skips projects refreshed in the last 23 hours and carries on with the rest. With `--daily`, IssueScout looks every hour for projects that are due, so it also catches up after your computer has been asleep.
 
 ### How the health score works
 

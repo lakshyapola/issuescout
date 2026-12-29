@@ -1,9 +1,9 @@
 """Update the stored projects from GitHub.
 
     python refresh.py            refresh once
-    python refresh.py --daily    refresh now, then every day until stopped
+    python refresh.py --daily    keep running, and refresh each project daily
 
-It is safe to run twice: projects refreshed in the last 20 hours are skipped,
+It is safe to run twice: projects refreshed in the last 23 hours are skipped,
 and saving a project again updates it instead of adding a copy.
 """
 
@@ -20,9 +20,12 @@ from repo_search import search_repos
 from settings import get_setting
 
 DEFAULT_LIMIT = 40  # about 55 GitHub requests each, well under 5,000 an hour
-SKIP_HOURS = 20
-DAY = 24 * 60 * 60
-RETRY_WAIT = 60 * 60
+SKIP_HOURS = 23
+
+# With --daily we look every hour for projects that are due, using the times in
+# the database. One long sleep would be simpler, but it stops counting while a
+# laptop is asleep, so refreshes would come days late.
+CHECK_EVERY = 60 * 60
 
 # Active, mid-sized projects with several beginner issues. The most famous
 # repos are left out because many are huge or are lists of links, not software.
@@ -90,13 +93,13 @@ def refresh_once(limit):
 
 def main():
     parser = argparse.ArgumentParser(description="Update the stored projects from GitHub.")
-    parser.add_argument("--daily", action="store_true", help="repeat every day")
+    parser.add_argument("--daily", action="store_true", help="keep running and refresh daily")
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="number of projects")
     args = parser.parse_args()
     try:
         finished = refresh_once(args.limit)
         while args.daily:
-            time.sleep(DAY if finished else RETRY_WAIT)
+            time.sleep(CHECK_EVERY)
             finished = refresh_once(args.limit)
     except db.DatabaseNotSetUpError as error:
         sys.exit(f"Error: {error}")

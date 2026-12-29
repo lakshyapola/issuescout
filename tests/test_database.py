@@ -182,6 +182,30 @@ def test_refresh_twice_makes_no_duplicates(conn, fake_refresh):
     assert [count(conn, t) for t in ("repos", "issues", "health_scores")] == [3, 3, 3]
 
 
+def test_daily_mode_refreshes_only_what_is_due(conn, fake_refresh, monkeypatch):
+    fake_refresh()  # everything is saved, and the fake GitHub stays in place
+    monkeypatch.setenv("GITHUB_TOKEN", "fake-token")
+    monkeypatch.setattr("sys.argv", ["refresh.py", "--daily"])
+    checked = []
+    get_health = refresh_module.get_health
+    monkeypatch.setattr(refresh_module, "get_health",
+                        lambda client, name: checked.append(name) or get_health(client, name))
+    history = []
+
+    def an_hour_passes(seconds):
+        assert seconds == 3600
+        history.append(len(checked))
+        if len(history) == 3:
+            raise KeyboardInterrupt
+        if len(history) == 2:  # as if the laptop had slept for a day
+            conn.execute("UPDATE repos SET refreshed_at = now() - interval '1 day'")
+
+    monkeypatch.setattr(refresh_module.time, "sleep", an_hour_passes)
+    with pytest.raises(SystemExit):
+        refresh_module.main()
+    assert history == [0, 0, 3]
+
+
 def test_refresh_without_a_token_does_nothing(capsys):
     assert refresh_module.refresh_once(limit=10) is False
     assert "GITHUB_TOKEN" in capsys.readouterr().out
